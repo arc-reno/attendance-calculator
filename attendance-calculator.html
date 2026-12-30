@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attendance Calculator</title>
+<meta name="claude:search" content="An attendance percentage calculator for students. Enter classes attended and your current percentage to see how many more classes you must attend to reach a target such as 75%, or how many you can safely skip. Dark gradient design with an animated progress ring and loading screen.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f5ff;--card:#ffffff;--text:#1b1d3a;--muted:#6b6f93;--line:#e3e5f7;--a1:#6c5ce7;--a2:#00b8d9;--good:#12b886;--bad:#f06595;--shadow:0 20px 50px rgba(80,70,200,.15);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0f1f;--card:#171936;--text:#eef0ff;--muted:#9a9ec8;--line:#2a2d57;--shadow:0 20px 50px rgba(0,0,0,.45);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0f1f;--card:#171936;--text:#eef0ff;--muted:#9a9ec8;--line:#2a2d57;--shadow:0 20px 50px rgba(0,0,0,.45);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:24px 16px;position:relative;overflow-x:hidden}
+.blob{position:fixed;border-radius:50%;filter:blur(80px);opacity:.35;z-index:0;animation:float 12s ease-in-out infinite}
+.b1{width:320px;height:320px;background:var(--a1);top:-80px;left:-80px}
+.b2{width:280px;height:280px;background:var(--a2);bottom:-60px;right:-60px;animation-delay:-6s}
+@keyframes float{50%{transform:translate(30px,40px) scale(1.1)}}
+main{position:relative;z-index:1;width:100%;max-width:440px;opacity:0;transform:translateY(24px);transition:opacity .8s ease,transform .8s ease}
+body.ready main{opacity:1;transform:none}
+h1{font-size:1.7rem;margin:8px 0 4px;background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;box-shadow:var(--shadow)}
+label{display:block;font-size:.85rem;color:var(--muted);margin:0 0 6px;font-weight:600}
+.field{margin-bottom:16px}
+input{width:100%;font-size:1.1rem;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:transparent;color:var(--text);outline:none;transition:border-color .25s,box-shadow .25s}
+input:focus{border-color:var(--a1);box-shadow:0 0 0 4px rgba(108,92,231,.18)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#go{display:none}
+button{width:100%;border:0;border-radius:14px;padding:15px;font-size:1.05rem;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(90deg,var(--a1),var(--a2));background-size:200% 100%;transition:transform .2s,background-position .5s,box-shadow .3s;box-shadow:0 10px 24px rgba(108,92,231,.35)}
+button:hover{background-position:100% 0;transform:translateY(-2px)}
+button:active{transform:scale(.98)}
+.err{color:var(--bad);font-size:.9rem;min-height:1.2em;margin:10px 0 0}
+#result{display:none;margin-top:18px;text-align:center}
+#result.show{display:block;animation:pop .6s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0;transform:translateY(20px) scale(.95)}to{opacity:1;transform:none}}
+.ring{position:relative;width:170px;height:170px;margin:0 auto 14px}
+.ring svg{transform:rotate(-90deg);width:100%;height:100%}
+.ring circle{fill:none;stroke-width:12;stroke-linecap:round}
+.track{stroke:var(--line)}
+.bar{stroke:url(#g);stroke-dasharray:452.4;stroke-dashoffset:452.4;transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1)}
+.pct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:2rem;font-weight:800}
+.pct small{font-size:.75rem;color:var(--muted);font-weight:600}
+.verdict{font-size:1.7rem;font-weight:800;margin:4px 0 2px;letter-spacing:-.01em}
+.big{font-size:2.6rem;font-weight:800;line-height:1.1}
+.msg{color:var(--muted);margin:6px 0 14px}
+.chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:.85rem;color:var(--muted)}
+.chip b{color:var(--text)}
+.ok{color:var(--good)}.no{color:var(--bad)}
+#loader{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .6s,visibility .6s}
+#loader.hide{opacity:0;visibility:hidden}
+.spin{width:64px;height:64px;border-radius:50%;border:6px solid var(--line);border-top-color:var(--a1);border-right-color:var(--a2);animation:rot 0.9s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.lt{color:var(--muted);font-weight:600;letter-spacing:.08em;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+.working .spin2{display:inline-block}
+.spin2{display:none;width:16px;height:16px;border-radius:50%;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;animation:rot .7s linear infinite;vertical-align:-3px;margin-right:8px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="loader"><div class="spin"></div><div class="lt">LOADING…</div></div>
+<div class="blob b1"></div><div class="blob b2"></div>
+<main>
+  <h1>Attendance Calculator</h1>
+  <p class="sub">Type your numbers and the result updates instantly.</p>
+  <div class="card" id="card">
+    <div class="row">
+      <div class="field"><label for="att">Classes attended</label><input id="att" type="number" inputmode="numeric" min="0" placeholder="e.g. 42"></div>
+      <div class="field"><label for="pct">Current %</label><input id="pct" type="number" inputmode="decimal" min="1" max="100" step="0.01" placeholder="e.g. 60"></div>
+    </div>
+    <div class="field"><label for="tgt">Target %</label><input id="tgt" type="number" inputmode="decimal" min="1" max="99" value="75"></div>
+    <button id="go"><span class="spin2"></span><span id="gt">Calculate</span></button>
+    <p class="err" id="err"></p>
+    <div id="result">
+      <div class="ring">
+        <svg viewBox="0 0 160 160"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c5ce7"/><stop offset="1" stop-color="#00b8d9"/></linearGradient></defs>
+        <circle class="track" cx="80" cy="80" r="72"/><circle class="bar" id="bar" cx="80" cy="80" r="72"/></svg>
+        <div class="pct"><span id="pv">0%</span><small>current</small></div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <div class="big" id="num">0</div>
+      <div class="msg" id="msg"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+</main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  window.addEventListener('load',function(){
+    setTimeout(function(){$('loader').classList.add('hide');document.body.classList.add('ready')},1300);
+  });
+  function count(el,to,suffix,dur){var f=el._v||0;el._v=to;var tk=(el._t=(el._t||0)+1);
+    var s=null;
+    function step(t){
+      if(!s)s=t;
+      var p=Math.min((t-s)/dur,1),e=1-Math.pow(1-p,3);
+      el.textContent=Math.round(f+(to-f)*e)+(suffix||'');
+      if(p<1&&el._t===tk)requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  function calc(){
+    var a=parseFloat($('att').value),p=parseFloat($('pct').value),T=parseFloat($('tgt').value);
+    var err=$('err');err.textContent='';
+    if(isNaN(a)||isNaN(p)||isNaN(T)||a<0){$('result').classList.remove('show');return}
+    if(p<=0||p>100){err.textContent='Current percentage must be between 1 and 100.';$('result').classList.remove('show');return}
+    if(T<=0||T>=100){err.textContent='Target must be between 1 and 99.';$('result').classList.remove('show');return}
+    var total=Math.round(a*100/p);
+    if(total<a)total=a;
+    var cur=total?a/total*100:0;
+    var res=$('result'),bar=$('bar'),num=$('num'),msg=$('msg'),chips=$('chips');
+    var need=0,skip=0;
+    if(cur>=T){
+      skip=Math.floor(100*a/T-total);
+      if(skip<0)skip=0;
+      num.className='big ok';var vd=$('verdict');vd.className='verdict ok';vd.textContent=skip>0?'You can bunk':'No bunks left';msg.textContent=skip>0?'You\u2019re above target. classes in a row and you still stay above the target':'You\u2019re right at your target. Don\u2019t miss the next class!';
+      count(num,skip,'',500);
+    }else{
+      need=Math.ceil((T*total-100*a)/(100-T));
+      num.className='big no';var vd=$('verdict');vd.className='verdict no';vd.textContent='You must attend';msg.textContent='classes in a row to attend to reach '+T+'%';
+      count(num,need,'',500);
+    }
+    chips.innerHTML='<div class="chip">Attended <b>'+a+'</b></div><div class="chip">Total so far <b>'+total+'</b></div><div class="chip">Target <b>'+T+'%</b></div>';
+    res.classList.add('show');
+        setTimeout(function(){bar.style.strokeDashoffset=452.4*(1-Math.min(cur,100)/100)},60);
+    var pv=$('pv'),s=null,f0=pv._v||0;pv._v=cur;var tk2=(pv._t=(pv._t||0)+1);
+    (function st(t){if(!s)s=t;var q=Math.min((t-s)/500,1);pv.textContent=(f0+(cur-f0)*(1-Math.pow(1-q,3))).toFixed(1)+'%';if(q<1&&pv._t===tk2)requestAnimationFrame(st)})(performance.now());
+  }
+  $('go').addEventListener('click',function(){
+    var b=$('go');b.classList.add('working');$('gt').textContent='Calculating…';
+    setTimeout(function(){b.classList.remove('working');$('gt').textContent='Calculate';calc()},700);
+  });
+  ['att','pct','tgt'].forEach(function(i){$(i).addEventListener('input',calc)});
+})();
+</script>
+</body>
+</html>
